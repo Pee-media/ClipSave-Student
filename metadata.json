@@ -1,0 +1,5 @@
+{
+  "name": "ClipSave Student",
+  "description": "คลังวิดีโอเรียนและจัดการรายวิชาสำหรับนักศึกษา เชื่อมต่อ Firebase Authentication และ Firestore",
+  "requestFramePermissions": []
+}

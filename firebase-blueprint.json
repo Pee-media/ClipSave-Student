@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile and course registration metadata owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified university or Google email address.",
+          "maxLength": 200
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Student ID number.",
+          "maxLength": 32
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student full name.",
+          "maxLength": 120
+        },
+        "primaryCourseCode": {
+          "type": "string",
+          "description": "Primary course code entered during onboarding.",
+          "maxLength": 32
+        },
+        "section": {
+          "type": "string",
+          "description": "Course section identifier.",
+          "maxLength": 32
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Course instructor name.",
+          "maxLength": 120
+        },
+        "seededDemo": {
+          "type": "boolean",
+          "description": "Whether initial sample courses and clips have been loaded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "studentId",
+        "fullName",
+        "primaryCourseCode",
+        "section",
+        "instructor",
+        "seededDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "A university course belonging to a student's learning video library.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "Course code such as MA101 or BRS312.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "description": "Course title or section label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "section": {
+          "type": "string",
+          "description": "Course section.",
+          "maxLength": 32
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Instructor full name.",
+          "maxLength": 120
+        },
+        "credits": {
+          "type": "number",
+          "description": "Course credit count (0 to 12)."
+        },
+        "schedule": {
+          "type": "string",
+          "description": "Class day and time schedule.",
+          "maxLength": 120
+        },
+        "room": {
+          "type": "string",
+          "description": "Classroom building and room.",
+          "maxLength": 120
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Visual subject category key.",
+          "enum": ["math", "physics", "english", "code", "book"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the course was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the course was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "title",
+        "section",
+        "instructor",
+        "credits",
+        "schedule",
+        "room",
+        "iconKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Clip": {
+      "title": "Clip",
+      "description": "A saved lesson video clip reference linked to a student's course.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Document ID of the parent Course.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "courseCode": {
+          "type": "string",
+          "description": "Denormalized course code for display.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "description": "Lesson video clip title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "Authorized lesson video link.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "instructor": {
+          "type": "string",
+          "description": "Instructor name for this clip.",
+          "maxLength": 120
+        },
+        "section": {
+          "type": "string",
+          "description": "Section identifier.",
+          "maxLength": 32
+        },
+        "fileFormat": {
+          "type": "string",
+          "description": "Selected video file format and quality label.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "sizeMb": {
+          "type": "number",
+          "description": "Estimated file size in megabytes."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional short study notes.",
+          "maxLength": 500
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Visual subject category key matching the course.",
+          "enum": ["math", "physics", "english", "code", "book"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the clip was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the clip was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "courseId",
+        "courseCode",
+        "title",
+        "videoUrl",
+        "instructor",
+        "section",
+        "fileFormat",
+        "sizeMb",
+        "notes",
+        "iconKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile and PII isolated per authenticated user."
+    },
+    "/users/{userId}/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Enrolled courses owned by the student."
+    },
+    "/users/{userId}/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/Clip" },
+      "description": "Saved lesson video clips linked to the student's courses."
+    }
+  }
+}

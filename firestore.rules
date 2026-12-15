@@ -1,0 +1,217 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidIconKey(key) {
+      return key is string
+        && key.size() <= 16
+        && key in ['math', 'physics', 'english', 'code', 'book'];
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'studentId', 'fullName',
+          'primaryCourseCode', 'section', 'instructor',
+          'seededDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'studentId', 'fullName',
+          'primaryCourseCode', 'section', 'instructor',
+          'seededDemo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 200
+        && data.studentId is string && data.studentId.size() <= 32
+        && data.fullName is string && data.fullName.size() <= 120
+        && data.primaryCourseCode is string && data.primaryCourseCode.size() <= 32
+        && data.section is string && data.section.size() <= 32
+        && data.instructor is string && data.instructor.size() <= 120
+        && data.seededDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Course
+    function isValidCourse(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'title', 'section', 'instructor',
+          'credits', 'schedule', 'room', 'iconKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'title', 'section', 'instructor',
+          'credits', 'schedule', 'room', 'iconKey', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.section is string && data.section.size() <= 32
+        && data.instructor is string && data.instructor.size() <= 120
+        && data.credits is number && data.credits >= 0 && data.credits <= 12
+        && data.schedule is string && data.schedule.size() <= 120
+        && data.room is string && data.room.size() <= 120
+        && isValidIconKey(data.iconKey)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Clip
+    function isValidClip(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'courseId', 'courseCode', 'title', 'videoUrl',
+          'instructor', 'section', 'fileFormat', 'sizeMb', 'notes',
+          'iconKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'courseId', 'courseCode', 'title', 'videoUrl',
+          'instructor', 'section', 'fileFormat', 'sizeMb', 'notes',
+          'iconKey', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.courseId)
+        && data.courseCode is string && data.courseCode.size() >= 1 && data.courseCode.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 500
+        && data.instructor is string && data.instructor.size() <= 120
+        && data.section is string && data.section.size() <= 32
+        && data.fileFormat is string && data.fileFormat.size() >= 1 && data.fileFormat.size() <= 40
+        && data.sizeMb is number && data.sizeMb >= 0 && data.sizeMb <= 50000
+        && data.notes is string && data.notes.size() <= 500
+        && isValidIconKey(data.iconKey)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users Collection (Owner-only PII)
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'studentId', 'fullName', 'primaryCourseCode',
+            'section', 'instructor', 'updatedAt'
+          ]) ||
+          (
+            existing().seededDemo == false
+            && incoming().seededDemo == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['seededDemo', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Courses Subcollection (Master Gate checks parent user doc)
+      match /courses/{courseId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(courseId);
+        allow list: if isVerifiedOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(courseId)
+          && isValidCourse(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(courseId)
+          && isValidCourse(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'title', 'section', 'instructor',
+            'credits', 'schedule', 'room', 'iconKey', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(courseId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Clips Subcollection (Master Gate checks parent user doc + referenced course doc)
+      match /clips/{clipId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(clipId);
+        allow list: if isVerifiedOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isValidClip(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(clipId)
+          && isValidClip(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && exists(/databases/$(database)/documents/users/$(userId)/courses/$(incoming().courseId))
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'courseId', 'courseCode', 'title', 'videoUrl',
+            'instructor', 'section', 'fileFormat', 'sizeMb',
+            'notes', 'iconKey', 'updatedAt'
+          ]);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(clipId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
